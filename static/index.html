@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>TBI Triage — Medic UI</title>
+  <style>
+    body { font-family: system-ui, Arial; margin: 20px; max-width:900px; }
+    h1 { display:flex; align-items:center; gap:12px; }
+    label { display:block; margin-top:10px; font-weight:600; }
+    input[type="text"], input[type="number"], select { padding:8px; width:100%; box-sizing:border-box; margin-top:6px; }
+    .row { display:flex; gap:12px; }
+    .col { flex:1; }
+    .button { margin-top:12px; padding:10px 14px; font-weight:700; cursor:pointer; }
+    .risk-banner { padding:14px; margin-top:14px; border-radius:8px; color:white; font-weight:700; }
+    .GREEN { background:#2d9a4a; }
+    .YELLOW { background:#f1c40f; color:#2b2b2b; }
+    .ORANGE { background:#f39c12; }
+    .RED { background:#c0392b; }
+    .output { margin-top:12px; padding:12px; border:1px solid #eee; border-radius:6px; background:#fafafa; }
+    pre { white-space:pre-wrap; word-break:break-word; }
+    .muted { color:#666; font-size:0.95rem; }
+  </style>
+</head>
+<body>
+  <h1>TBI Triage — Medic UI</h1>
+
+  <div id="app">
+    <label>Casualty ID
+      <input id="casualty_id" type="text" value="CASE123"/>
+    </label>
+
+    <div class="row">
+      <div class="col">
+        <label>Time since injury (minutes)
+          <input id="time_since_injury_minutes" type="number" value="10" />
+        </label>
+      </div>
+      <div class="col">
+        <label>Mechanism
+          <select id="mechanism">
+            <option value="blast">Blast</option>
+            <option value="blunt">Blunt</option>
+            <option value="penetrating">Penetrating</option>
+            <option value="fall">Fall</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <label>GCS (3–15)
+      <input id="gcs" type="number" min="3" max="15" value="14" />
+    </label>
+
+    <div class="row">
+      <div class="col">
+        <label>Left pupil size (mm)
+          <input id="left_pupil_size_mm" type="number" step="0.1" value="3" />
+        </label>
+      </div>
+      <div class="col">
+        <label>Right pupil size (mm)
+          <input id="right_pupil_size_mm" type="number" step="0.1" value="3" />
+        </label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <label>Left pupil reactivity
+          <select id="left_pupil_reactivity">
+            <option>reactive</option><option>sluggish</option><option>fixed</option><option>unknown</option>
+          </select>
+        </label>
+      </div>
+      <div class="col">
+        <label>Right pupil reactivity
+          <select id="right_pupil_reactivity">
+            <option>reactive</option><option>sluggish</option><option>fixed</option><option>unknown</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <label>Left motor movement
+          <select id="left_motor_movement">
+            <option value="">unknown</option><option value="true">present</option><option value="false">absent</option>
+          </select>
+        </label>
+      </div>
+      <div class="col">
+        <label>Right motor movement
+          <select id="right_motor_movement">
+            <option value="">unknown</option><option value="true">present</option><option value="false">absent</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
+      <label style="font-weight:600"><input id="loss_of_consciousness" type="checkbox" /> Loss of consciousness</label>
+      <label style="font-weight:600"><input id="repeated_vomiting" type="checkbox" /> Repeated vomiting</label>
+      <label style="font-weight:600"><input id="seizure" type="checkbox" /> Seizure</label>
+      <label style="font-weight:600"><input id="severe_headache" type="checkbox" /> Severe headache</label>
+      <label style="font-weight:600"><input id="rapid_neuro_decline" type="checkbox" /> Rapid neuro decline</label>
+    </div>
+
+    <button id="evalBtn" class="button" style="background:#0275d8;color:white;">Evaluate</button>
+
+    <div id="resultArea"></div>
+
+    <div style="margin-top:18px" class="muted">
+      This is a prototype decision-support UI. Not for clinical use until validated.
+    </div>
+  </div>
+
+  <script>
+    const apiUrl = "/evaluate"; // same origin - served by FastAPI
+
+    function getValue(id) {
+      const el = document.getElementById(id);
+      return el ? el.value : null;
+    }
+    function getBool(id) {
+      return document.getElementById(id).checked;
+    }
+    function parseBoolVal(v){
+      if(v === "true") return true;
+      if(v === "false") return false;
+      return null;
+    }
+
+    async function evaluate() {
+      const payload = {
+        casualty_id: getValue('casualty_id'),
+        time_since_injury_minutes: parseInt(getValue('time_since_injury_minutes')||0,10),
+        mechanism: getValue('mechanism') || 'unknown',
+        gcs: parseInt(getValue('gcs')||15,10),
+        left_pupil_size_mm: parseFloat(getValue('left_pupil_size_mm') || null),
+        right_pupil_size_mm: parseFloat(getValue('right_pupil_size_mm') || null),
+        left_pupil_reactivity: getValue('left_pupil_reactivity'),
+        right_pupil_reactivity: getValue('right_pupil_reactivity'),
+        left_motor_movement: parseBoolVal(getValue('left_motor_movement')),
+        right_motor_movement: parseBoolVal(getValue('right_motor_movement')),
+        loss_of_consciousness: getBool('loss_of_consciousness'),
+        repeated_vomiting: getBool('repeated_vomiting'),
+        seizure: getBool('seizure'),
+        severe_headache: getBool('severe_headache'),
+        rapid_neuro_decline: getBool('rapid_neuro_decline')
+      };
+
+      const resEl = document.getElementById('resultArea');
+      resEl.innerHTML = '<div class="output">Evaluating…</div>';
+      try {
+        const resp = await fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await resp.json();
+        renderResult(data);
+      } catch (err) {
+        resEl.innerHTML = '<div class="output" style="color:red">Error contacting API: '+ err.message +'</div>';
+        console.error(err);
+      }
+    }
+
+    function renderResult(data){
+      const resEl = document.getElementById('resultArea');
+      const display = data.display || {};
+      const burst = data.burst || {};
+      const trigger = data.trigger_drone;
+      const score = data.score;
+
+      // extract color from display risk string "CRITICAL (RED)" or use fallback
+      let risk = "UNKNOWN", colorClass="GRAY";
+      if(display.HEMORRHAGE_RISK){
+        const m = display.HEMORRHAGE_RISK.match(/^([A-Z]+)\s*\((\w+)\)/);
+        if(m){ risk = m[1]; colorClass = m[2]; } else { risk = display.HEMORRHAGE_RISK; }
+      }
+
+      resEl.innerHTML = `
+        <div class="risk-banner ${colorClass}">${risk} — Score: ${score}</div>
+        <div class="output">
+          <strong>Indicators detected:</strong>
+          <ul>${(display.indicators_detected||[]).map(i => `<li>${i}</li>`).join('') || '<li>None</li>'}</ul>
+          <strong>Recommended actions:</strong>
+          <ul>${(display.recommended_actions||[]).map(a => `<li>${a}</li>`).join('')}</ul>
+        </div>
+        <div class="output">
+          <strong>Burst payload (JSON):</strong>
+          <pre id="burstPre">${JSON.stringify(burst, null, 2)}</pre>
+          <div style="margin-top:8px">
+            <button id="sendBurst" class="button" style="background:#28a745;color:white">${trigger ? 'Confirm & Send Drone Request' : 'Send Burst'}</button>
+            <button id="copyBurst" class="button" style="background:#6c757d;color:white">Copy JSON</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('sendBurst').addEventListener('click', () => {
+        // simulate sending: in real app, call modem / radio endpoint
+        alert('Simulated burst send.\nPayload:\n' + JSON.stringify(burst, null, 2));
+        console.log('Burst sent (simulated):', burst);
+      });
+      document.getElementById('copyBurst').addEventListener('click', () => {
+        navigator.clipboard.writeText(JSON.stringify(burst, null, 2));
+        alert('Burst JSON copied to clipboard.');
+      });
+    }
+
+    document.getElementById('evalBtn').addEventListener('click', evaluate);
+  </script>
+</body>
+</html>
